@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import {
-  Play, Pause, RotateCcw, RotateCw, SkipForward, SkipBack,
-  Volume2, AlertCircle, Loader2, Globe
+  Play, Pause, RotateCcw, RotateCw, SkipForward,
+  AlertCircle, Loader2
 } from 'lucide-react';
 
 export default function AudioPlayer({
@@ -24,48 +24,36 @@ export default function AudioPlayer({
 
   const currentAudioUrl = activeChapter?.audioUrl?.[audioLanguage] || null;
 
-  // Sync Audio Source when Chapter or Audio Language Changes
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-
     setAudioError(null);
 
     if (!currentAudioUrl) {
       audio.pause();
       setIsPlaying(false);
-      setAudioError(`${audioLanguage.toUpperCase()} audio is not yet available for this chapter.`);
+      setAudioError(`${audioLanguage.toUpperCase()} audio is coming soon for this chapter.`);
       return;
     }
 
-    const previousTime = audio.currentTime;
     audio.load();
-
     if (isPlaying) {
       setIsLoading(true);
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => {
-            if (previousTime > 0) audio.currentTime = previousTime;
-            setIsLoading(false);
-          })
-          .catch((err) => {
-            console.warn('Playback error:', err);
-            setIsPlaying(false);
-            setIsLoading(false);
-          });
-      }
+      audio.play()
+        .then(() => setIsLoading(false))
+        .catch(() => {
+          setIsPlaying(false);
+          setIsLoading(false);
+        });
     }
   }, [activeChapter?.id, audioLanguage, currentAudioUrl]);
 
-  // Audio Play/Pause Toggle with Safety
   const togglePlay = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
     if (!currentAudioUrl) {
-      setAudioError(`${audioLanguage.toUpperCase()} audio is not available.`);
+      setAudioError(`${audioLanguage.toUpperCase()} audio is not available yet.`);
       return;
     }
 
@@ -75,20 +63,16 @@ export default function AudioPlayer({
     } else {
       setIsLoading(true);
       setAudioError(null);
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => {
-            setIsPlaying(true);
-            setIsLoading(false);
-          })
-          .catch((err) => {
-            console.error('Audio stream failure:', err);
-            setIsPlaying(false);
-            setIsLoading(false);
-            setAudioError('Unable to connect to audio source.');
-          });
-      }
+      audio.play()
+        .then(() => {
+          setIsPlaying(true);
+          setIsLoading(false);
+        })
+        .catch(() => {
+          setIsPlaying(false);
+          setIsLoading(false);
+          setAudioError('Unable to load audio stream. Check internet.');
+        });
     }
   }, [isPlaying, currentAudioUrl, audioLanguage]);
 
@@ -107,167 +91,150 @@ export default function AudioPlayer({
     if (audioRef.current) audioRef.current.playbackRate = nextSpeed;
   };
 
-  // Lockscreen MediaSession API Sync
-  useEffect(() => {
-    if ('mediaSession' in navigator && activeChapter && activeBook) {
-      navigator.mediaSession.metadata = new window.MediaMetadata({
-        title: activeChapter.title,
-        artist: activeBook.author,
-        album: `${activeBook.title} (${audioLanguage.toUpperCase()})`,
-        artwork: [
-          { src: 'https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?w=512&q=80', sizes: '512x512', type: 'image/jpeg' }
-        ]
-      });
-
-      navigator.mediaSession.setActionHandler('play', togglePlay);
-      navigator.mediaSession.setActionHandler('pause', togglePlay);
-      navigator.mediaSession.setActionHandler('seekbackward', () => handleSkip(-15));
-      navigator.mediaSession.setActionHandler('seekforward', () => handleSkip(15));
-      navigator.mediaSession.setActionHandler('previoustrack', onPrevChapter);
-      navigator.mediaSession.setActionHandler('nexttrack', onNextChapter);
-    }
-  }, [activeBook, activeChapter, audioLanguage, togglePlay, onPrevChapter, onNextChapter]);
-
   const formatSecs = (sec) => {
-    if (!sec || isNaN(sec)) return '00:00';
+    if (!sec || isNaN(sec)) return '0:00';
     const m = Math.floor(sec / 60);
     const s = Math.floor(sec % 60);
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
   return (
-    <footer className="fixed bottom-14 left-0 right-0 z-50 bg-surfaceGreen/95 backdrop-blur-2xl border-t border-goldPrimary/40 px-3 pt-2 pb-3 w-full max-w-md mx-auto shadow-2xl box-border">
-      <audio
-        ref={audioRef}
-        src={currentAudioUrl || undefined}
-        preload="metadata"
-        onTimeUpdate={() => {
-          if (audioRef.current) {
-            setCurrentTime(audioRef.current.currentTime);
-            setDuration(audioRef.current.duration || 0);
-          }
-        }}
-        onLoadedMetadata={() => {
-          if (audioRef.current) {
-            setDuration(audioRef.current.duration || 0);
-            setIsLoading(false);
-          }
-        }}
-        onWaiting={() => setIsLoading(true)}
-        onPlaying={() => {
-          setIsLoading(false);
-          setIsPlaying(true);
-        }}
-        onPause={() => setIsPlaying(false)}
-        onError={() => {
-          setIsLoading(false);
-          setIsPlaying(false);
-          if (currentAudioUrl) setAudioError('Audio playback failed for this stream.');
-        }}
-        onEnded={() => {
-          setIsPlaying(false);
-          if (onChapterCompleted) onChapterCompleted(activeBook.id, activeChapter.id);
-          onNextChapter();
-        }}
-      />
-
-      {/* Honest Error/Notice Toast */}
-      {audioError && (
-        <div className="w-full mb-1.5 px-2.5 py-1 rounded-lg bg-red-950/80 border border-red-700/60 text-[10px] text-red-200 flex items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1.5 truncate">
-            <AlertCircle className="w-3.5 h-3.5 text-red-400 shrink-0"/>
-            <span className="truncate">{audioError}</span>
-          </div>
-          <button onClick={() => setAudioError(null)} className="text-[10px] underline ml-1">Dismiss</button>
-        </div>
-      )}
-
-      {/* Seek Track */}
-      <div className="w-full flex items-center gap-2 text-[9px] font-mono text-mutedEmerald mb-1">
-        <span className="shrink-0">{formatSecs(currentTime)}</span>
-        <input
-          type="range"
-          min="0"
-          max={duration || 100}
-          value={currentTime}
-          onChange={(e) => {
-            const val = Number(e.target.value);
-            setCurrentTime(val);
-            if (audioRef.current) audioRef.current.currentTime = val;
+    <div className="fixed bottom-16 left-0 right-0 z-40 px-3 max-w-lg mx-auto">
+      <div className="bg-white/95 backdrop-blur-xl border border-stone-200/90 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] px-3.5 py-2.5">
+        <audio
+          ref={audioRef}
+          src={currentAudioUrl || undefined}
+          preload="metadata"
+          onTimeUpdate={() => {
+            if (audioRef.current) {
+              setCurrentTime(audioRef.current.currentTime);
+              setDuration(audioRef.current.duration || 0);
+            }
           }}
-          className="w-full h-1 bg-deepGreen rounded-lg appearance-none cursor-pointer accent-goldPrimary"
+          onLoadedMetadata={() => {
+            if (audioRef.current) {
+              setDuration(audioRef.current.duration || 0);
+              setIsLoading(false);
+            }
+          }}
+          onWaiting={() => setIsLoading(true)}
+          onPlaying={() => {
+            setIsLoading(false);
+            setIsPlaying(true);
+          }}
+          onPause={() => setIsPlaying(false)}
+          onError={() => {
+            setIsLoading(false);
+            setIsPlaying(false);
+            if (currentAudioUrl) setAudioError('Audio stream unavailable.');
+          }}
+          onEnded={() => {
+            setIsPlaying(false);
+            if (onChapterCompleted) onChapterCompleted(activeBook.id, activeChapter.id);
+            onNextChapter();
+          }}
         />
-        <span className="shrink-0">{formatSecs(duration)}</span>
-      </div>
 
-      {/* Controls Bar */}
-      <div className="flex items-center justify-between gap-1">
-        {/* Track Title + Click to Open Reader */}
-        <div onClick={onOpenReader} className="flex-1 min-w-0 pr-1.5 cursor-pointer active:opacity-80">
-          <div className="flex items-center gap-1">
-            <span className="text-[9px] font-bold uppercase text-goldPrimary bg-goldPrimary/10 px-1.5 py-0.2 rounded border border-goldPrimary/30">
-              {activeBook?.coverTag}
-            </span>
-            <h5 className="text-[11px] font-bold text-creamText truncate">{activeChapter?.title}</h5>
-          </div>
-          <p className="text-[9px] text-mutedEmerald font-urdu truncate mt-0.5" dir="rtl">{activeChapter?.titleUrdu}</p>
-        </div>
-
-        {/* Audio Language Switcher in Player */}
-        {activeBook.audioLanguages.length > 1 && (
-          <div className="flex items-center bg-deepGreen rounded-lg border border-borderGreen p-0.5 shrink-0">
-            {activeBook.audioLanguages.map((lang) => (
-              <button
-                key={lang.code}
-                onClick={() => onChangeAudioLanguage(lang.code)}
-                className={`text-[9px] font-bold px-1.5 py-0.5 rounded transition ${
-                  audioLanguage === lang.code
-                    ? 'bg-goldPrimary text-deepGreen shadow-sm'
-                    : 'text-mutedEmerald hover:text-creamText'
-                }`}
-              >
-                {lang.code.toUpperCase()}
-              </button>
-            ))}
+        {audioError && (
+          <div className="mb-2 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800 flex items-center justify-between">
+            <div className="flex items-center gap-1.5 truncate">
+              <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span className="truncate font-medium">{audioError}</span>
+            </div>
+            <button onClick={() => setAudioError(null)} className="text-[10px] font-bold underline ml-2">Hide</button>
           </div>
         )}
 
-        {/* Action Controls */}
-        <div className="flex items-center gap-0.5 shrink-0">
-          <button
-            onClick={cycleSpeed}
-            className="text-[9px] font-mono font-bold px-1 py-0.5 rounded bg-deepGreen border border-borderGreen text-goldPrimary active:scale-95"
-          >
-            {speed}x
-          </button>
+        {/* Progress Scrubber */}
+        <div className="flex items-center gap-2 text-[10px] font-medium text-slate-400 mb-1.5">
+          <span className="w-8 text-left tabular-nums">{formatSecs(currentTime)}</span>
+          <input
+            type="range"
+            min="0"
+            max={duration || 100}
+            value={currentTime}
+            onChange={(e) => {
+              const val = Number(e.target.value);
+              setCurrentTime(val);
+              if (audioRef.current) audioRef.current.currentTime = val;
+            }}
+            className="w-full h-1 bg-stone-200 rounded-full appearance-none cursor-pointer accent-emerald-800"
+          />
+          <span className="w-8 text-right tabular-nums">{formatSecs(duration)}</span>
+        </div>
 
-          <button onClick={() => handleSkip(-15)} className="p-1 text-mutedEmerald hover:text-creamText active:scale-90" title="Rewind 15s">
-            <RotateCcw className="w-3.5 h-3.5"/>
-          </button>
+        {/* Main Player Row */}
+        <div className="flex items-center justify-between gap-2">
+          <div onClick={onOpenReader} className="flex-1 min-w-0 cursor-pointer">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+                Ch {activeChapter?.id}
+              </span>
+              <h5 className="text-xs font-bold text-slate-900 truncate">{activeChapter?.title}</h5>
+            </div>
+            <p className="text-[10px] text-slate-500 truncate mt-0.5">{activeChapter?.titleRoman}</p>
+          </div>
 
-          <button
-            onClick={togglePlay}
-            disabled={isLoading}
-            className="w-8 h-8 bg-goldPrimary hover:bg-goldLight text-deepGreen rounded-xl flex items-center justify-center shadow-md active:scale-95 transition"
-          >
-            {isLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin"/>
-            ) : isPlaying ? (
-              <Pause className="w-3.5 h-3.5 fill-deepGreen"/>
-            ) : (
-              <Play className="w-3.5 h-3.5 translate-x-0.5 fill-deepGreen"/>
-            )}
-          </button>
+          {/* Audio Language Pill */}
+          {activeBook?.audioLanguages?.length > 1 && (
+            <div className="flex items-center bg-stone-100 rounded-lg p-0.5 border border-stone-200/80 shrink-0">
+              {activeBook.audioLanguages.map((lang) => (
+                <button
+                  key={lang.code}
+                  onClick={() => onChangeAudioLanguage(lang.code)}
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-md transition ${
+                    audioLanguage === lang.code
+                      ? 'bg-white text-emerald-900 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {lang.code.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          )}
 
-          <button onClick={() => handleSkip(15)} className="p-1 text-mutedEmerald hover:text-creamText active:scale-90" title="Forward 15s">
-            <RotateCw className="w-3.5 h-3.5"/>
-          </button>
+          {/* Playback Buttons */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              onClick={cycleSpeed}
+              className="text-[10px] font-bold px-1.5 py-1 rounded-lg bg-stone-100 text-slate-700 hover:bg-stone-200 transition"
+            >
+              {speed}x
+            </button>
 
-          <button onClick={onNextChapter} className="p-1 text-mutedEmerald hover:text-creamText active:scale-90" title="Next Chapter">
-            <SkipForward className="w-3.5 h-3.5"/>
-          </button>
+            <button
+              onClick={() => handleSkip(-15)}
+              className="p-1.5 text-slate-600 hover:text-slate-900 active:scale-90 transition"
+              title="Rewind 15s"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+
+            <button
+              onClick={togglePlay}
+              disabled={isLoading}
+              className="w-9 h-9 bg-emerald-900 hover:bg-emerald-800 text-white rounded-full flex items-center justify-center shadow-sm active:scale-95 transition"
+            >
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : isPlaying ? (
+                <Pause className="w-4 h-4 fill-white" />
+              ) : (
+                <Play className="w-4 h-4 translate-x-0.5 fill-white" />
+              )}
+            </button>
+
+            <button
+              onClick={onNextChapter}
+              className="p-1.5 text-slate-600 hover:text-slate-900 active:scale-90 transition"
+              title="Next Chapter"
+            >
+              <SkipForward className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
-    </footer>
+    </div>
   );
 }

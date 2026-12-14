@@ -1,30 +1,29 @@
 import React from 'react';
-import { Home, Library, Bookmark, Settings } from 'lucide-react';
+import { BookOpen, Bookmark, Settings } from 'lucide-react';
 
 export default function BottomNav({ activeTab, onSelectTab }) {
   const tabs = [
-    { id: 'home', label: 'Home', icon: Home },
-    { id: 'books', label: 'Books', icon: Library },
-    { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark },
-    { id: 'settings', label: 'Settings', icon: Settings },
+    { id: 'home', label: 'The Sealed Nectar', icon: BookOpen },
+    { id: 'bookmarks', label: 'Saved', icon: Bookmark },
+    { id: 'settings', label: 'Preferences', icon: Settings },
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-surfaceGreen/95 backdrop-blur-xl border-t border-borderGreen/80 py-2 px-6 max-w-md mx-auto shadow-2xl">
-      <div className="flex items-center justify-around">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-xl border-t border-stone-200/90">
+      <div className="max-w-lg mx-auto flex items-center justify-around h-14 px-2">
         {tabs.map((tab) => {
           const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
+          const active = activeTab === tab.id;
           return (
             <button
               key={tab.id}
               onClick={() => onSelectTab(tab.id)}
-              className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-all active:scale-95 ${
-                isActive ? 'text-goldPrimary' : 'text-mutedEmerald hover:text-creamText'
+              className={`flex flex-col items-center justify-center flex-1 py-1 transition ${
+                active ? 'text-emerald-900' : 'text-slate-400 hover:text-slate-700'
               }`}
             >
-              <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5px]' : 'stroke-[1.75px]'}`} />
-              <span className={`text-[10px] ${isActive ? 'font-bold' : 'font-medium'}`}>{tab.label}</span>
+              <Icon className={`w-5 h-5 mb-0.5 ${active ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
+              <span className="text-[10px] font-bold tracking-tight">{tab.label}</span>
             </button>
           );
         })}

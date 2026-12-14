@@ -16,8 +16,7 @@ export const BOOKS = [
       { code: "roman", label: "Roman Urdu", dir: "ltr" }
     ],
     audioLanguages: [
-      { code: "en", label: "English Audio" },
-      { code: "ur", label: "Urdu Audio" }
+      { code: "en", label: "English Audio" }
     ],
     chapters: [
       {
@@ -28,7 +27,7 @@ export const BOOKS = [
         duration: "26:07",
         audioUrl: {
           en: "https://archive.org/download/seerah-based-on-the-sealed-nectar-by-muhammad-al-bizry/Seerah%20-%20Episode%2001%20-%20The%20Story%20of%20Haajar%20%26%20Ismaeel.mp3",
-          ur: null // Local path example: "/audio/seerah/ur/01.mp3"
+          ur: "https://cdn.jsdelivr.net/gh/Faisalmd44/Sirat-un-Nabi@main/chapters/ur/1.mp3" // Local path example: "/audio/seerah/ur/01.mp3"
         },
         text: {
           en: [
@@ -56,7 +55,7 @@ export const BOOKS = [
         duration: "27:59",
         audioUrl: {
           en: "https://archive.org/download/seerah-based-on-the-sealed-nectar-by-muhammad-al-bizry/Seerah%20-%20Episode%2003%20-%20The%20Prophet%27s%20full%20name%20%26%20The%20Religious%20Background%20of%20Arabia.mp3",
-          ur: null
+          ur: "https://cdn.jsdelivr.net/gh/Faisalmd44/Sirat-un-Nabi@main/chapters/ur/2.mp3"
         },
         text: {
           en: [
@@ -87,7 +86,7 @@ export const BOOKS = [
         duration: "23:45",
         audioUrl: {
           en: "https://archive.org/download/seerah-based-on-the-sealed-nectar-by-muhammad-al-bizry/Seerah%20-%20Episode%2005%20-%20The%20Prophet%27s%20Birth%20%26%20His%20Names.mp3",
-          ur: null
+          ur: "https://cdn.jsdelivr.net/gh/Faisalmd44/Sirat-un-Nabi@main/chapters/ur/3.mp3"
         },
         text: {
           en: [
@@ -107,93 +106,6 @@ export const BOOKS = [
             "Aap ﷺ ki wiladat se pehle hi aapke walid-e-mohtaram Hazrat Abdullah Yathrib (Madina) mein wafat pa gaye the, aur aapki walida Hazrat Aminah bint Wahb bewa reh gayin.",
             "Nabi-e-Pak ﷺ ki wiladat Aam-ul-Feel (Hathi wale saal) mein 12 Rabi-ul-Awwal, Peer ke din (20 April 571 CE) ko Makkah ke mohalla Banu Hashim mein hui.",
             "Aapke dada Abdul-Muttalib ne is khabar ko sunte hi be-inteha khushi manayi, bache ko Ka'ba ke andar le jaakar Allah ka shukr ada kiya aur unka naam 'Muhammad' (jinki khoob tareef ki gayi ho) rakha."
-          ]
-        }
-      }
-    ]
-  },
-  {
-    id: "fazail-e-amal",
-    title: "Faza'il-e-A'mal",
-    arabicTitle: "فضائل اعمال",
-    subtitle: "Virtues of Good Deeds",
-    author: "Maulana Muhammad Zakariya Kandhlawi",
-    authorUrdu: "حضرت مولانا محمد زکریا کاندھلویؒ",
-    tagline: "Classic Spiritual & Hadith Treasury",
-    description: "A renowned spiritual compilation illuminating the inner virtues of Salah, Dhikr, Tabligh, and devotion to the Sunnah.",
-    coverGradient: "from-[#113B29] via-[#0B261A] to-[#05140D]",
-    coverTag: "FAZA'IL",
-    readingLanguages: [
-      { code: "ur", label: "اردو", dir: "rtl" },
-      { code: "roman", label: "Roman Urdu", dir: "ltr" }
-    ],
-    audioLanguages: [
-      { code: "ur", label: "Urdu Audio" }
-    ],
-    chapters: [
-      {
-        id: 1,
-        title: "Virtues of the Holy Qur'an: Hadith 1",
-        titleUrdu: "فضائل قرآن مجید: حدیث اول",
-        titleRoman: "Fazail-e-Quran: Pehli Hadees",
-        duration: "18:42",
-        audioUrl: {
-          ur: null // Local path example: "/audio/fazail/01.mp3"
-        },
-        text: {
-          ur: [
-            "حضرت عثمان بن عفان رضی اللہ تعالیٰ عنہ سے روایت ہے کہ رسول اللہ صلی اللہ علیہ وسلم نے ارشاد فرمایا: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ' — تم میں سب سے بہتر اور افضل شخص وہ ہے جو قرآن مجید خود سیکھے اور دوسروں کو اس کی تعلیم دے۔",
-            "قرآن پاک اللہ رب العزت کا پاکیزہ کلام ہے۔ جس طرح اللہ کی ذات تمام مخلوقات سے بالاتر ہے، اسی طرح اللہ کا کلام تمام دنیاوی کلاموں اور کتابوں پر فوقیت رکھتا ہے۔",
-            "اس حدیث مبارکہ میں دونوں پہلوؤں کا ذکر کیا گیا ہے: طالب علم کا مقام جو کلام الٰہی کو سمجھنے کی کوشش کرتا ہے، اور معلم کا مقام جو اس فیض کو امت کے دلوں تک پہنچاتا ہے۔"
-          ],
-          roman: [
-            "Hazrat Usman bin Affan (R.A) se riwayat hai ke Rasoolullah ﷺ ne irshad farmaya: 'Khairukum man ta'allamal-Qur'ana wa 'allamahu' — Tum mein sab se behtar aur afzal shakhs woh hai jo Quran Majeed khud seekhe aur doosron ko sikhaye.",
-            "Quran-e-Pak Allah Rabb-ul-Izzat ka pakeezah kalaam hai. Jis tarah Allah ki zaat tamaam makhlooqaat se buland o baala hai, usi tarah Allah ka kalaam tamaam duniyawi kitaabon aur kalaamo par fazilat rakhta hai.",
-            "Is hadees-e-mubaraka mein dono azeem pehluon ka zikr hai: Talib-e-ilm ka maqaam jo kalaam-e-Ilahi ko seekhne ki koshish karta hai, aur ustaad ka rutba jo is faiz ko ummat tak pohanchata hai."
-          ]
-        }
-      },
-      {
-        id: 2,
-        title: "Virtues of Salah: The Pillar of Faith",
-        titleUrdu: "فضائل نماز: دین کا ستون اور قلبی سکون",
-        titleRoman: "Fazail-e-Namaz: Deen Ka Sutoon",
-        duration: "24:18",
-        audioUrl: {
-          ur: null
-        },
-        text: {
-          ur: [
-            "حضرت جابر رضی اللہ تعالیٰ عنہ روایت فرماتے ہیں کہ نبی کریم صلی اللہ علیہ وسلم نے ارشاد فرمایا: 'بین الرجل وبين الشرك والكفر ترك الصلاة' — بندے اور کفر و شرک کے درمیان نماز کا چھوڑ دینا ہی حد فاصل ہے۔",
-            "نماز مومن کی معراج ہے اور بندے کے اپنے پروردگار سے مناجات اور راز و نیاز کا سب سے اعلیٰ ذریعہ ہے۔ نماز کا اہتمام انسان کو فحاشی، بے حیائی اور برائیوں سے روکتا ہے۔",
-            "جو شخص خشوع اور خضوع کے ساتھ اپنی پانچ وقتہ نمازوں کی حفاظت کرتا ہے، اللہ تعالیٰ قیامت کے دن اس کے گناہوں کو معاف فرمانے اور اسے جنت الفردوس میں داخل کرنے کا وعدہ فرماتا ہے۔"
-          ],
-          roman: [
-            "Hazrat Jabir (R.A) riwayat farmate hain ke Nabi Kareem ﷺ ne irshad farmaya: 'Bainar-rajuli wa bainash-shirki wal-kufri tarkus-Salah' — Bande aur kufr o shirk ke darmiyan namaz ka chhod dena hi farq hai.",
-            "Namaz momin ki me'raj hai aur bande ka apne Rab ke sath raaz o niyaz aur munajaat ka sabse aala zariya hai. Namaz ka ahtimaam insaan ko behayai aur burai se roktay rehta hai.",
-            "Jo shakhs khushoo aur khuzoo ke sath panj-waqta namaz ki hifazat karta hai, Allah Ta'ala qayamat ke din uske gunahon ko bakhshne aur usko Jannat-ul-Firdaus mein dakhil farmane ka wada farmata hai."
-          ]
-        }
-      },
-      {
-        id: 3,
-        title: "Virtues of Dhikrullah: The Remembrance of Allah",
-        titleUrdu: "فضائل ذکر اللہ: قلوب کی حیات اور طہارت",
-        titleRoman: "Fazail-e-Zikr: Dilon Ki Zindagi",
-        duration: "21:05",
-        audioUrl: {
-          ur: null
-        },
-        text: {
-          ur: [
-            "حضرت ابو موسیٰ اشعری رضی اللہ عنہ سے روایت ہے کہ نبی اکرم صلی اللہ علیہ وسلم نے فرمایا: 'مثل الذي يذكر ربه والذي لا يذكر ربه مثل الحي والميت' — اپنے رب کا ذکر کرنے والے اور ذکر نہ کرنے والے کی مثال زندہ اور مردہ جیسی ہے۔",
-            "دلوں کا زنگ اور بے چینی صرف اللہ کے پاکیزہ ذکر سے ہی دور ہو سکتی ہے۔ ارشاد باری تعالیٰ ہے: 'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ' — سن لو! دلوں کو اطمینان اور سکون صرف اللہ کے ذکر ہی سے نصیب ہوتا ہے۔",
-            "زبان کو ہر لمحہ سبحان اللہ، الحمد للہ اور لا إلہ إلا اللہ سے تر رکھنا انسان کی تمام عبادات میں برکت اور نور پیدا کرتا ہے۔"
-          ],
-          roman: [
-            "Hazrat Abu Musa Ash'ari (R.A) se riwayat hai ke Nabi-e-Akram ﷺ ne farmaya: 'Masalul-lazi yazkuru Rabbahu wal-lazi la yazkuru Rabbahu masalul-hayyi wal-mayyit' — Apne Rab ka zikr karne wale aur zikr na karne wale ki misaal zinda aur murda jaisi hai.",
-            "Dilon ka zang aur bechaini sirf Allah ke zikr se hi door hoti hai. Farman-e-Ilahi hai: 'Alaa bi-zikrillahi tatma'innul-quloob' — Sun lo! Dilon ko sukoon sirf Allah ke zikr hi se milta hai.",
-            "Zaban ko har lamha SubhanAllah, Alhamdulillah aur La ilaha illallah se tar rakhna insaan ki zindagi aur aamaal mein noor aur barkat paida karta hai."
           ]
         }
       }

@@ -4,392 +4,364 @@ import AudioPlayer from './components/AudioPlayer';
 import ReaderView from './components/ReaderView';
 import BottomNav from './components/BottomNav';
 import {
-  BookOpen, Search, Award, CheckCircle2, Play, Sparkles,
-  Bookmark, ChevronRight, Library, Settings, Info
+  BookOpen, Search, Award, CheckCircle2, Play,
+  Bookmark, ChevronRight, Headphones, Sparkles
 } from 'lucide-react';
 
 export default function App() {
-  // Navigation & Screen View States
-  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'books' | 'bookmarks' | 'settings'
-  const [selectedBookId, setSelectedBookId] = useState('seerah');
-  const [viewMode, setViewMode] = useState('home'); // 'home' | 'reader'
-  
-  // Chapter & Language States
+  const [activeTab, setActiveTab] = useState('home');
+  const [viewMode, setViewMode] = useState('home');
+
   const [currentChapterIndex, setCurrentChapterIndex] = useState(() => {
-    return Number(localStorage.getItem('lib_last_chapter_idx') || 0);
+    return Number(localStorage.getItem('sn_last_chapter_idx') || 0);
   });
   const [readingLanguage, setReadingLanguage] = useState(() => {
-    return localStorage.getItem('lib_reading_lang') || 'en';
+    return localStorage.getItem('sn_reading_lang') || 'en';
   });
   const [audioLanguage, setAudioLanguage] = useState(() => {
-    return localStorage.getItem('lib_audio_lang') || 'en';
+    return localStorage.getItem('sn_audio_lang') || 'en';
   });
   const [fontSize, setFontSize] = useState(() => {
-    return Number(localStorage.getItem('lib_font_size') || 16);
+    return Number(localStorage.getItem('sn_font_size') || 16);
   });
-
-  // Independent Book Progress Tracking
-  const [progressMap, setProgressMap] = useState(() => {
-    const saved = localStorage.getItem('lib_progress_map');
-    return saved ? JSON.parse(saved) : { seerah: [], 'fazail-e-amal': [] };
+  const [completedChapters, setCompletedChapters] = useState(() => {
+    const saved = localStorage.getItem('sn_completed');
+    return saved ? JSON.parse(saved) : [];
   });
-
+  const [bookmarks, setBookmarks] = useState(() => {
+    const saved = localStorage.getItem('sn_bookmarks');
+    return saved ? JSON.parse(saved) : [];
+  });
   const [searchQuery, setSearchQuery] = useState('');
 
-  const currentBook = BOOKS.find(b => b.id === selectedBookId) || BOOKS[0];
-  const currentChapter = currentBook.chapters[currentChapterIndex] || currentBook.chapters[0];
+  const book = BOOKS[0];
+  const currentChapter = book.chapters[currentChapterIndex] || book.chapters[0];
 
-  // Save State to LocalStorage
   useEffect(() => {
-    localStorage.setItem('lib_last_book_id', selectedBookId);
-    localStorage.setItem('lib_last_chapter_idx', currentChapterIndex);
-    localStorage.setItem('lib_reading_lang', readingLanguage);
-    localStorage.setItem('lib_audio_lang', audioLanguage);
-    localStorage.setItem('lib_font_size', fontSize);
-    localStorage.setItem('lib_progress_map', JSON.stringify(progressMap));
-  }, [selectedBookId, currentChapterIndex, readingLanguage, audioLanguage, fontSize, progressMap]);
+    localStorage.setItem('sn_last_chapter_idx', currentChapterIndex);
+    localStorage.setItem('sn_reading_lang', readingLanguage);
+    localStorage.setItem('sn_audio_lang', audioLanguage);
+    localStorage.setItem('sn_font_size', fontSize);
+    localStorage.setItem('sn_completed', JSON.stringify(completedChapters));
+    localStorage.setItem('sn_bookmarks', JSON.stringify(bookmarks));
+  }, [currentChapterIndex, readingLanguage, audioLanguage, fontSize, completedChapters, bookmarks]);
 
-  // Handle Book Change
-  const handleSelectBook = (bookId, targetMode = 'home') => {
-    setSelectedBookId(bookId);
-    setCurrentChapterIndex(0);
-    const targetBook = BOOKS.find(b => b.id === bookId);
-    if (!targetBook.readingLanguages.some(l => l.code === readingLanguage)) {
-      setReadingLanguage(targetBook.readingLanguages[0].code);
+  const handleChapterCompleted = (_, chapterId) => {
+    if (!completedChapters.includes(chapterId)) {
+      setCompletedChapters([...completedChapters, chapterId]);
     }
-    if (!targetBook.audioLanguages.some(l => l.code === audioLanguage)) {
-      setAudioLanguage(targetBook.audioLanguages[0].code);
-    }
-    setViewMode(targetMode);
   };
 
-  const handleChapterCompleted = (bookId, chapterId) => {
-    setProgressMap(prev => {
-      const bookList = prev[bookId] || [];
-      if (!bookList.includes(chapterId)) {
-        return { ...prev, [bookId]: [...bookList, chapterId] };
-      }
-      return prev;
-    });
+  const toggleBookmark = (chapterId) => {
+    setBookmarks(prev =>
+      prev.includes(chapterId) ? prev.filter(id => id !== chapterId) : [...prev, chapterId]
+    );
   };
 
-  const getBookProgressPercent = (bookId) => {
-    const completed = progressMap[bookId]?.length || 0;
-    const total = BOOKS.find(b => b.id === bookId)?.chapters.length || 1;
-    return Math.round((completed / total) * 100);
-  };
+  const progressPercent = Math.round((completedChapters.length / book.chapters.length) * 100);
 
-  return (
-    <div className="w-full max-w-full overflow-x-hidden min-h-screen bg-deepGreen text-creamText flex flex-col items-center">
-      <div className="w-full max-w-md flex flex-col min-h-screen relative px-3 sm:px-4 box-border">
+  const filteredChapters = book.chapters.filter((ch) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      ch.title.toLowerCase().includes(q) ||
+      ch.titleRoman?.toLowerCase().includes(q) ||
+      ch.titleUrdu?.includes(q) ||
+      String(ch.id) === q
+    );
+  });
 
-        {/* ========================================================================= */}
-        {/* VIEW: DEDICATED READER                                                    */}
-        {/* ========================================================================= */}
-        {viewMode === 'reader' && (
-          <ReaderView
-            book={currentBook}
-            chapter={currentChapter}
-            fontSize={fontSize}
-            onBack={() => setViewMode('home')}
-            onChangeFontSize={setFontSize}
-            onChangeReadingLanguage={setReadingLanguage}
-            readingLanguage={readingLanguage}
-            onNext={() => setCurrentChapterIndex(prev => Math.min(currentBook.chapters.length - 1, prev + 1))}
-            onPrev={() => setCurrentChapterIndex(prev => Math.max(0, prev - 1))}
-            hasNext={currentChapterIndex < currentBook.chapters.length - 1}
-            hasPrev={currentChapterIndex > 0}
-          />
-        )}
-
-        {/* ========================================================================= */}
-        {/* VIEW: HOME / DISCOVER TAB                                                 */}
-        {/* ========================================================================= */}
-        {viewMode !== 'reader' && activeTab === 'home' && (
-          <div className="w-full flex-1 flex flex-col pb-44 animate-fadeIn box-border">
-            {/* Top Navbar */}
-            <header className="w-full pt-5 pb-3 flex items-center justify-between box-border">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-goldPrimary to-surfaceGreen flex items-center justify-center shadow-md">
-                  <BookOpen className="w-4 h-4 text-deepGreen" />
-                </div>
-                <div>
-                  <h1 className="font-serif text-sm tracking-wider uppercase font-bold text-goldLight">
-                    Hikmah Library
-                  </h1>
-                  <span className="text-[9px] text-mutedEmerald">Islamic Audiobook & Reader</span>
-                </div>
-              </div>
-              <div className="px-2.5 py-0.5 rounded-full bg-surfaceGreen border border-borderGreen text-[10px] text-goldPrimary flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-goldPrimary" /> 2 Books Available
-              </div>
-            </header>
-
-            {/* Featured Book Showcase */}
-            <section className="w-full mt-2 box-border space-y-3.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-mutedEmerald block px-1">
-                Featured Books
-              </span>
-
-              {BOOKS.map((b) => {
-                const progress = getBookProgressPercent(b.id);
-                const isSelected = selectedBookId === b.id;
-
-                return (
-                  <div
-                    key={b.id}
-                    className={`w-full p-4 rounded-2xl bg-gradient-to-br from-surfaceGreen via-cardGreen to-deepGreen border transition-all box-border ${
-                      isSelected ? 'border-goldPrimary shadow-xl' : 'border-borderGreen hover:border-goldPrimary/40'
-                    }`}
-                  >
-                    <div className="flex gap-3.5 items-center w-full">
-                      {/* Book Cover */}
-                      <div className={`w-20 h-28 rounded-lg bg-gradient-to-br ${b.coverGradient} border border-goldPrimary/60 shadow-xl p-1.5 flex flex-col justify-between items-center text-center shrink-0`}>
-                        <span className="text-[7px] text-goldPrimary">كتاب</span>
-                        <div className="w-full">
-                          <h4 className="font-serif text-[8px] font-bold text-goldLight uppercase tracking-tight line-clamp-1">{b.title}</h4>
-                          <span className="text-[6px] text-creamText/70 tracking-tight block mt-0.5">{b.coverTag}</span>
-                        </div>
-                        <span className="text-[6px] text-goldPrimary/90 font-mono">Audio & Text</span>
-                      </div>
-
-                      {/* Book Details */}
-                      <div className="flex-1 min-w-0">
-                        <span className="text-[9px] font-bold text-goldPrimary uppercase tracking-wider block truncate">
-                          {b.tagline}
-                        </span>
-                        <h2 className="text-sm font-bold text-white leading-tight truncate mt-0.5">
-                          {b.title}
-                        </h2>
-                        <p className="text-[10px] text-goldLight font-arabic truncate">{b.arabicTitle}</p>
-                        <p className="text-[10px] text-mutedEmerald truncate mt-0.5">{b.author}</p>
-
-                        {/* Buttons */}
-                        <div className="flex items-center gap-2 mt-3 w-full">
-                          <button
-                            onClick={() => {
-                              setSelectedBookId(b.id);
-                              setCurrentChapterIndex(0);
-                              setViewMode('reader');
-                            }}
-                            className="flex-1 py-1.5 px-2 rounded-lg bg-goldPrimary hover:bg-goldLight text-deepGreen text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition"
-                          >
-                            <BookOpen className="w-3 h-3" /> Read
-                          </button>
-                          <button
-                            onClick={() => {
-                              setSelectedBookId(b.id);
-                              setCurrentChapterIndex(0);
-                            }}
-                            className="flex-1 py-1.5 px-2 rounded-lg bg-surfaceGreen border border-goldPrimary/40 text-goldLight hover:text-white text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition"
-                          >
-                            <Play className="w-3 h-3 fill-goldLight" /> Listen
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Progress Bar */}
-                    <div className="mt-3 pt-2.5 border-t border-borderGreen/60 w-full">
-                      <div className="flex justify-between text-[9px] text-mutedEmerald mb-1 font-medium">
-                        <span>Reading Progress</span>
-                        <span>{progress}% Completed</span>
-                      </div>
-                      <div className="w-full h-1 bg-deepGreen rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-goldDark to-goldPrimary rounded-full transition-all duration-300"
-                          style={{ width: `${progress}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </section>
-
-            {/* Currently Active Book's Chapters */}
-            <main className="w-full mt-6 flex-1 box-border">
-              <div className="flex items-center justify-between mb-2.5 px-1">
-                <div>
-                  <h3 className="text-xs font-bold tracking-wider uppercase text-goldLight">
-                    {currentBook.title}
-                  </h3>
-                  <span className="text-[10px] text-mutedEmerald">Table of Contents</span>
-                </div>
-                <span className="text-[10px] text-mutedEmerald font-mono">{currentBook.chapters.length} Parts</span>
-              </div>
-
-              <div className="space-y-2 w-full box-border">
-                {currentBook.chapters.map((ch, idx) => {
-                  const isPlayingThis = selectedBookId === currentBook.id && currentChapterIndex === idx;
-                  const isDone = (progressMap[currentBook.id] || []).includes(ch.id);
-
-                  return (
-                    <div
-                      key={ch.id}
-                      className={`w-full p-3 rounded-xl border transition-all box-border ${
-                        isPlayingThis
-                          ? 'bg-cardGreen border-goldPrimary shadow-md'
-                          : 'bg-surfaceGreen/70 border-borderGreen hover:border-goldPrimary/40'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2.5 w-full">
-                        <div
-                          onClick={() => {
-                            setCurrentChapterIndex(idx);
-                            setViewMode('reader');
-                          }}
-                          className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer"
-                        >
-                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                            isPlayingThis
-                              ? 'bg-goldPrimary text-deepGreen'
-                              : isDone
-                              ? 'bg-borderGreen text-goldPrimary'
-                              : 'bg-deepGreen text-mutedEmerald border border-borderGreen'
-                          }`}>
-                            {isDone ? <CheckCircle2 className="w-4 h-4 text-goldPrimary" /> : String(ch.id).padStart(2, '0')}
-                          </div>
-
-                          <div className="flex-1 min-w-0">
-                            <h4 className={`text-xs font-semibold truncate ${isPlayingThis ? 'text-goldLight' : 'text-creamText'}`}>
-                              {ch.title}
-                            </h4>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-[10px] text-mutedEmerald font-urdu truncate" dir="rtl">{ch.titleUrdu}</span>
-                              <span className="text-[9px] text-mutedEmerald/60 font-mono shrink-0">• {ch.duration}</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Card Trigger Buttons */}
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            onClick={() => {
-                              setCurrentChapterIndex(idx);
-                              setViewMode('reader');
-                            }}
-                            className="p-1.5 rounded-lg text-mutedEmerald hover:text-goldLight active:scale-95 transition"
-                            title="Read text"
-                          >
-                            <BookOpen className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setCurrentChapterIndex(idx)}
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center transition active:scale-95 ${
-                              isPlayingThis
-                                ? 'bg-goldPrimary text-deepGreen shadow-sm'
-                                : 'bg-deepGreen text-goldPrimary border border-borderGreen hover:border-goldPrimary'
-                            }`}
-                          >
-                            <Play className="w-3.5 h-3.5 translate-x-0.5 fill-goldPrimary" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </main>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* VIEW: BOOKS EXPLORER TAB                                                  */}
-        {/* ========================================================================= */}
-        {viewMode !== 'reader' && activeTab === 'books' && (
-          <div className="w-full flex-1 flex flex-col pb-44 animate-fadeIn pt-5">
-            <h2 className="text-base font-bold text-goldLight px-1">Library Catalog</h2>
-            <p className="text-xs text-mutedEmerald px-1 mb-4">Choose a book to read or listen</p>
-
-            <div className="space-y-3">
-              {BOOKS.map((b) => (
-                <div
-                  key={b.id}
-                  onClick={() => handleSelectBook(b.id, 'home')}
-                  className="p-4 rounded-xl bg-surfaceGreen border border-borderGreen hover:border-goldPrimary cursor-pointer flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className={`w-12 h-16 rounded bg-gradient-to-br ${b.coverGradient} border border-goldPrimary/40 flex items-center justify-center text-[8px] font-bold text-goldLight text-center p-1`}>
-                      {b.coverTag}
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-creamText">{b.title}</h3>
-                      <p className="text-xs text-goldLight font-arabic">{b.arabicTitle}</p>
-                      <p className="text-[10px] text-mutedEmerald mt-1">{b.author}</p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-goldPrimary" />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* VIEW: BOOKMARKS TAB                                                       */}
-        {/* ========================================================================= */}
-        {viewMode !== 'reader' && activeTab === 'bookmarks' && (
-          <div className="w-full flex-1 flex flex-col pb-44 animate-fadeIn pt-5 text-center items-center justify-center">
-            <Bookmark className="w-10 h-10 text-goldPrimary/40 mb-2" />
-            <h3 className="text-sm font-bold text-creamText">No Bookmarks Saved</h3>
-            <p className="text-xs text-mutedEmerald max-w-xs mt-1">
-              Tap the bookmark icon in any chapter to save it for quick review.
-            </p>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* VIEW: SETTINGS TAB                                                        */}
-        {/* ========================================================================= */}
-        {viewMode !== 'reader' && activeTab === 'settings' && (
-          <div className="w-full flex-1 flex flex-col pb-44 animate-fadeIn pt-5 px-1">
-            <h2 className="text-base font-bold text-goldLight mb-4">Preferences</h2>
-            <div className="space-y-3 text-xs">
-              <div className="p-3 bg-surfaceGreen rounded-xl border border-borderGreen flex justify-between items-center">
-                <span>Default Reading Font Size</span>
-                <span className="font-mono text-goldPrimary font-bold">{fontSize}px</span>
-              </div>
-              <div className="p-3 bg-surfaceGreen rounded-xl border border-borderGreen flex justify-between items-center">
-                <span>App Version</span>
-                <span className="text-mutedEmerald">2.0.0 (Library Edition)</span>
-              </div>
-              <div className="p-3 bg-surfaceGreen rounded-xl border border-borderGreen">
-                <span className="font-bold text-goldLight block mb-1">About the Content</span>
-                <p className="text-[11px] text-mutedEmerald leading-relaxed">
-                  All texts and audio references are from authenticated collections of Ar-Raheeq Al-Makhtum and Faza'il-e-A'mal.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* UNIVERSAL PERSISTENT AUDIO PLAYER                                         */}
-        {/* ========================================================================= */}
+  if (viewMode === 'reader') {
+    return (
+      <>
+        <ReaderView
+          book={book}
+          chapter={currentChapter}
+          readingLanguage={readingLanguage}
+          onChangeReadingLanguage={setReadingLanguage}
+          fontSize={fontSize}
+          onChangeFontSize={setFontSize}
+          isBookmarked={bookmarks.includes(currentChapter.id)}
+          onToggleBookmark={() => toggleBookmark(currentChapter.id)}
+          onBack={() => setViewMode('home')}
+          onNext={() => setCurrentChapterIndex(i => Math.min(book.chapters.length - 1, i + 1))}
+          onPrev={() => setCurrentChapterIndex(i => Math.max(0, i - 1))}
+          hasPrev={currentChapterIndex > 0}
+          hasNext={currentChapterIndex < book.chapters.length - 1}
+        />
         <AudioPlayer
-          activeBook={currentBook}
+          activeBook={book}
           activeChapter={currentChapter}
           audioLanguage={audioLanguage}
           onChangeAudioLanguage={setAudioLanguage}
-          onNextChapter={() => setCurrentChapterIndex(prev => Math.min(currentBook.chapters.length - 1, prev + 1))}
-          onPrevChapter={() => setCurrentChapterIndex(prev => Math.max(0, prev - 1))}
+          onNextChapter={() => setCurrentChapterIndex(i => Math.min(book.chapters.length - 1, i + 1))}
+          onPrevChapter={() => setCurrentChapterIndex(i => Math.max(0, i - 1))}
           onOpenReader={() => setViewMode('reader')}
           onChapterCompleted={handleChapterCompleted}
         />
+        <BottomNav activeTab={activeTab} onSelectTab={(tab) => { setActiveTab(tab); setViewMode('home'); }} />
+      </>
+    );
+  }
 
-        {/* ========================================================================= */}
-        {/* PERSISTENT BOTTOM NAVIGATION BAR                                          */}
-        {/* ========================================================================= */}
-        <BottomNav
-          activeTab={activeTab}
-          onSelectTab={(tab) => {
-            setActiveTab(tab);
-            if (viewMode === 'reader') setViewMode('home');
-          }}
-        />
+  return (
+    <div className="min-h-screen bg-[#FAF9F6] text-slate-900 pb-44">
+      {/* Top Minimal Header */}
+      <header className="sticky top-0 z-30 bg-[#FAF9F6]/90 backdrop-blur-xl border-b border-stone-200/70 px-4 py-3.5">
+        <div className="max-w-lg mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-900 text-amber-300 flex items-center justify-center shadow-xs">
+              <BookOpen className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-base font-extrabold tracking-tight text-slate-950">Sirat-un-Nabi</h1>
+              <p className="text-[11px] font-medium text-slate-500">Audiobook & Bilingual Reader</p>
+            </div>
+          </div>
 
-      </div>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80">
+            <Award className="w-3.5 h-3.5 text-amber-600" /> Award Edition
+          </span>
+        </div>
+      </header>
+
+      <main className="max-w-lg mx-auto px-4 pt-5">
+        {activeTab === 'home' && (
+          <>
+            {/* Editorial Hero Book Card */}
+            <section className="bg-white rounded-3xl p-5 border border-stone-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] mb-6">
+              <div className="flex gap-4 items-center">
+                {/* Refined Minimal Book Cover */}
+                <div className="w-24 h-32 rounded-2xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 p-3 flex flex-col justify-between text-white shadow-md shrink-0 border border-emerald-800">
+                  <span className="text-[8px] font-bold uppercase tracking-widest text-amber-300">
+                    {book.coverTag}
+                  </span>
+                  <div>
+                    <p className="font-arabic text-sm text-amber-200 text-right leading-snug mb-1">
+                      {book.arabicTitle}
+                    </p>
+                    <p className="text-[11px] font-extrabold leading-tight text-white">
+                      The Sealed Nectar
+                    </p>
+                  </div>
+                  <span className="text-[8px] text-emerald-200/80">Audio & Text</span>
+                </div>
+
+                {/* Book Meta */}
+                <div className="flex-1 min-w-0">
+                  <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md mb-1.5">
+                    {book.title}
+                  </span>
+                  <h2 className="text-xl font-extrabold text-slate-950 tracking-tight leading-tight">
+                    {book.subtitle}
+                  </h2>
+                  <p className="text-xs font-medium text-slate-500 mt-1">
+                    By {book.author}
+                  </p>
+                  <p className="text-[11px] text-slate-500 line-clamp-2 mt-2 leading-relaxed">
+                    {book.description}
+                  </p>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="grid grid-cols-2 gap-2.5 mt-5">
+                <button
+                  onClick={() => setViewMode('reader')}
+                  className="py-2.5 px-4 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs active:scale-95 transition"
+                >
+                  <BookOpen className="w-4 h-4" /> Continue Reading
+                </button>
+                <button
+                  onClick={() => setViewMode('reader')}
+                  className="py-2.5 px-4 rounded-xl bg-stone-100 hover:bg-stone-200/80 text-slate-900 text-xs font-bold flex items-center justify-center gap-2 active:scale-95 transition"
+                >
+                  <Headphones className="w-4 h-4 text-emerald-800" /> Listen Chapter {currentChapter.id}
+                </button>
+              </div>
+
+              {/* Clean Progress Bar */}
+              <div className="mt-4 pt-3.5 border-t border-stone-100">
+                <div className="flex items-center justify-between text-[11px] font-semibold mb-1.5">
+                  <span className="text-slate-500">Reading Progress</span>
+                  <span className="text-emerald-900 font-bold">{progressPercent}% ({completedChapters.length}/{book.chapters.length})</span>
+                </div>
+                <div className="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-800 rounded-full transition-all duration-500"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* Search Bar */}
+            <div className="relative mb-5">
+              <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search chapters in English, Roman or Urdu..."
+                className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-stone-200/90 text-xs font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-800/20 focus:border-emerald-800 shadow-2xs"
+              />
+            </div>
+
+            {/* Chapters List Header */}
+            <div className="flex items-center justify-between mb-3 px-1">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                Table of Contents ({filteredChapters.length})
+              </h3>
+              <span className="text-[11px] font-semibold text-emerald-800">EN • اردو • Roman</span>
+            </div>
+
+            {/* Clean Chapter Cards */}
+            <div className="space-y-2.5">
+              {filteredChapters.map((chapter) => {
+                const realIdx = book.chapters.findIndex(c => c.id === chapter.id);
+                const isActive = realIdx === currentChapterIndex;
+                const isDone = completedChapters.includes(chapter.id);
+
+                return (
+                  <div
+                    key={chapter.id}
+                    onClick={() => {
+                      setCurrentChapterIndex(realIdx);
+                      setViewMode('reader');
+                    }}
+                    className={`p-4 rounded-2xl border transition cursor-pointer flex items-center justify-between gap-3 ${
+                      isActive
+                        ? 'bg-white border-emerald-700 ring-2 ring-emerald-800/10 shadow-sm'
+                        : 'bg-white border-stone-200/80 hover:border-stone-300 shadow-2xs'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-xl font-extrabold text-xs flex items-center justify-center shrink-0 ${
+                          isActive
+                            ? 'bg-emerald-900 text-amber-300'
+                            : isDone
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            : 'bg-stone-100 text-slate-700'
+                        }`}
+                      >
+                        {isDone ? <CheckCircle2 className="w-4 h-4" /> : chapter.id}
+                      </div>
+
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-slate-900 truncate">
+                          {chapter.title}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {chapter.titleRoman}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded">
+                            {chapter.duration}
+                          </span>
+                          {chapter.audioUrl?.en && (
+                            <span className="text-[10px] text-slate-400 font-medium">Audio Available</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {activeTab === 'bookmarks' && (
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-950 mb-1">Saved Chapters</h2>
+            <p className="text-xs text-slate-500 mb-4">Your bookmarked sections from The Sealed Nectar</p>
+
+            {bookmarks.length === 0 ? (
+              <div className="bg-white rounded-3xl p-8 text-center border border-stone-200/80">
+                <Bookmark className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                <p className="text-sm font-bold text-slate-700">No bookmarks yet</p>
+                <p className="text-xs text-slate-500 mt-1">Tap the bookmark icon while reading any chapter to save it here.</p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {book.chapters
+                  .filter(c => bookmarks.includes(c.id))
+                  .map(chapter => {
+                    const realIdx = book.chapters.findIndex(c => c.id === chapter.id);
+                    return (
+                      <div
+                        key={chapter.id}
+                        onClick={() => { setCurrentChapterIndex(realIdx); setViewMode('reader'); }}
+                        className="p-4 rounded-2xl bg-white border border-stone-200/80 flex items-center justify-between cursor-pointer"
+                      >
+                        <div>
+                          <span className="text-[10px] font-bold text-emerald-800">Chapter {chapter.id}</span>
+                          <h4 className="text-sm font-bold text-slate-900">{chapter.title}</h4>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-slate-400" />
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'settings' && (
+          <div className="space-y-4">
+            <h2 className="text-lg font-extrabold text-slate-950">Reading Preferences</h2>
+
+            <div className="bg-white rounded-2xl p-4 border border-stone-200/80 space-y-4">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-2">Default Reading Language</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {book.readingLanguages.map(l => (
+                    <button
+                      key={l.code}
+                      onClick={() => setReadingLanguage(l.code)}
+                      className={`py-2 rounded-xl text-xs font-bold border transition ${
+                        readingLanguage === l.code
+                          ? 'bg-emerald-900 text-white border-emerald-900'
+                          : 'bg-stone-50 text-slate-700 border-stone-200'
+                      }`}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-2">Reader Text Size ({fontSize}px)</label>
+                <input
+                  type="range"
+                  min="14"
+                  max="24"
+                  value={fontSize}
+                  onChange={(e) => setFontSize(Number(e.target.value))}
+                  className="w-full accent-emerald-900"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <AudioPlayer
+        activeBook={book}
+        activeChapter={currentChapter}
+        audioLanguage={audioLanguage}
+        onChangeAudioLanguage={setAudioLanguage}
+        onNextChapter={() => setCurrentChapterIndex(i => Math.min(book.chapters.length - 1, i + 1))}
+        onPrevChapter={() => setCurrentChapterIndex(i => Math.max(0, i - 1))}
+        onOpenReader={() => setViewMode('reader')}
+        onChapterCompleted={handleChapterCompleted}
+      />
+
+      <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
     </div>
   );
 }
