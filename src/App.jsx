@@ -34,7 +34,21 @@ export default function App() {
   });
   const [searchQuery, setSearchQuery] = useState('');
 
-  const book = BOOKS[0];
+  const baseBook = BOOKS[0];
+  const [chaptersList, setChaptersList] = useState(baseBook.chapters);
+
+  useEffect(() => {
+    fetch('https://cdn.jsdelivr.net/gh/Faisalmd44/Sirat-un-Nabi@main/public/full-book.json')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (Array.isArray(data) && data.length > 3) {
+          setChaptersList(data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const book = { ...baseBook, chapters: chaptersList };
   const currentChapter = book.chapters[currentChapterIndex] || book.chapters[0];
 
   useEffect(() => {
@@ -78,7 +92,10 @@ export default function App() {
           book={book}
           chapter={currentChapter}
           readingLanguage={readingLanguage}
-          onChangeReadingLanguage={setReadingLanguage}
+          onChangeReadingLanguage={(lang) => {
+            setReadingLanguage(lang);
+            setAudioLanguage(lang === 'en' ? 'en' : 'ur');
+          }}
           fontSize={fontSize}
           onChangeFontSize={setFontSize}
           isBookmarked={bookmarks.includes(currentChapter.id)}
@@ -321,7 +338,10 @@ export default function App() {
                   {book.readingLanguages.map(l => (
                     <button
                       key={l.code}
-                      onClick={() => setReadingLanguage(l.code)}
+                      onClick={() => {
+                        setReadingLanguage(l.code);
+                        setAudioLanguage(l.code === 'en' ? 'en' : 'ur');
+                      }}
                       className={`py-2 rounded-xl text-xs font-bold border transition ${
                         readingLanguage === l.code
                           ? 'bg-emerald-900 text-white border-emerald-900'
@@ -329,6 +349,28 @@ export default function App() {
                       }`}
                     >
                       {l.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-2">Audio Narration Language</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { code: 'en', label: 'English Audio' },
+                    { code: 'ur', label: 'اردو Audio' }
+                  ].map(a => (
+                    <button
+                      key={a.code}
+                      onClick={() => setAudioLanguage(a.code)}
+                      className={`py-2 rounded-xl text-xs font-bold border transition ${
+                        audioLanguage === a.code
+                          ? 'bg-emerald-900 text-white border-emerald-900'
+                          : 'bg-stone-50 text-slate-700 border-stone-200'
+                      }`}
+                    >
+                      {a.label}
                     </button>
                   ))}
                 </div>

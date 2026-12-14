@@ -16,7 +16,8 @@ export const BOOKS = [
       { code: "roman", label: "Roman Urdu", dir: "ltr" }
     ],
     audioLanguages: [
-      { code: "en", label: "English Audio" }
+      { code: "en", label: "English Audio" },
+      { code: "ur", label: "Urdu Audio" }
     ],
     chapters: [
       {

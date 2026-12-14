@@ -1,6 +1,15 @@
-name: Generate Sealed Nectar Urdu Audio
+name: Generate Full Sealed Nectar Book & Audio
 on:
   workflow_dispatch:
+    inputs:
+      start_chapter:
+        description: 'Start Chapter (e.g. 1)'
+        required: true
+        default: '1'
+      end_chapter:
+        description: 'End Chapter (e.g. 15)'
+        required: true
+        default: '15'
 
 permissions:
   contents: write
@@ -13,54 +22,113 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install edge-tts
-      - name: Generate Natural Urdu Audio for Chapters
+      - run: pip install edge-tts deep-translator
+      - name: Build Full Book Chapters & Dual Audio (EN + UR)
         run: |
           python -c "
-          import asyncio, os, re, edge_tts
+          import asyncio, os, re, json, urllib.request, edge_tts
+          from deep_translator import GoogleTranslator
 
+          START = int('${{ github.event.inputs.start_chapter }}')
+          END = int('${{ github.event.inputs.end_chapter }}')
+
+          os.makedirs('public', exist_ok=True)
+          os.makedirs('chapters/en', exist_ok=True)
           os.makedirs('chapters/ur', exist_ok=True)
 
-          with open('src/data/booksData.js', 'r', encoding='utf-8') as f:
-              js = f.read()
+          book_file = 'public/full-book.json'
+          existing = {}
+          if os.path.exists(book_file):
+              with open(book_file, 'r', encoding='utf-8') as f:
+                  for item in json.load(f):
+                      existing[item['id']] = item
 
-          # Extract Urdu text arrays per chapter from booksData.js
-          chapter_blocks = re.split(r'\bid:\s*(\d+)\s*,', js)[1:]
-          chapters = []
-          for i in range(0, len(chapter_blocks), 2):
-              cid = int(chapter_blocks[i])
-              block = chapter_blocks[i+1]
-              ur_match = re.search(r'ur:\s*\[(.*?)\]', block, re.S)
-              if ur_match:
-                  paras = re.findall(r'\"(.*?)\"', ur_match.group(1), re.S)
-                  full_text = ' '.join(paras)
-                  chapters.append((cid, full_text))
+          txt_url = 'https://archive.org/download/TheSealedNectar_201802/The%20Sealed%20Nectar_djvu.txt'
+          raw = urllib.request.urlopen(txt_url).read().decode('utf-8', errors='ignore')
 
-          def clean_urdu(text):
-              text = re.sub(r'\([^\)]*\)', '', text)
-              text = text.replace('ﷺ', ' صلی اللہ علیہ وسلم ')
-              text = text.replace('علیہ السلام', ' علیہ السلام، ')
-              text = text.replace('۔', '۔ ')
-              text = text.replace('،', '، ')
-              return re.sub(r'\s+', ' ', text).strip()
+          blocks = re.split(r'\n(?=[A-Z][A-Z0-9\s,\-\'’]{8,55}\n)', raw)
+          clean_sections = []
+          for b in blocks:
+              lines = [l.strip() for l in b.strip().splitlines() if l.strip()]
+              if len(lines) < 4:
+                  continue
+              title = lines[0].title()
+              body = re.sub(r'\s+', ' ', ' '.join(lines[1:])).strip()
+              if len(body) > 1200 and not any(skip in title.lower() for skip in ['contents', 'preface', 'foreword', 'transliteration']):
+                  clean_sections.append((title, body))
+
+          clean_sections = clean_sections[:45]
+          translator_ur = GoogleTranslator(source='en', target='ur')
+
+          def split_paras(text, max_paras=6):
+              sents = re.split(r'(?<=[.!?])\s+', text)
+              chunk_size = max(3, len(sents) // max_paras)
+              paras = [' '.join(sents[i:i+chunk_size]) for i in range(0, len(sents), chunk_size)]
+              return [p.strip() for p in paras if len(p.strip()) > 40][:max_paras]
+
+          async def process_chapter(cid, title, body):
+              en_paras = split_paras(body[:7500], 6)
+              ur_paras = []
+              roman_paras = []
+
+              for p in en_paras:
+                  try:
+                      ur_p = translator_ur.translate(p[:1200])
+                  except Exception:
+                      ur_p = p
+                  ur_paras.append(ur_p)
+                  roman_paras.append(p)
+
+              try:
+                  title_ur = translator_ur.translate(title)
+              except Exception:
+                  title_ur = title
+
+              mins = max(4, round(len(body.split()) / 145))
+              en_mp3 = f'chapters/en/{cid}.mp3'
+              ur_mp3 = f'chapters/ur/{cid}.mp3'
+
+              en_spoken = re.sub(r'\s+', ' ', f'{title}. ' + ' '.join(en_paras))
+              await edge_tts.Communicate(en_spoken, 'en-GB-RyanNeural', rate='-3%').save(en_mp3)
+
+              ur_spoken = re.sub(r'\s+', ' ', f'{title_ur}۔ ' + ' '.join(ur_paras)).replace('ﷺ', ' صلی اللہ علیہ وسلم ')
+              await edge_tts.Communicate(ur_spoken, 'ur-IN-SalmanNeural', rate='-5%').save(ur_mp3)
+
+              existing[cid] = {
+                  'id': cid,
+                  'title': title,
+                  'titleUrdu': title_ur,
+                  'titleRoman': title,
+                  'duration': f'{mins}:00',
+                  'audioUrl': {
+                      'en': f'https://cdn.jsdelivr.net/gh/Faisalmd44/Sirat-un-Nabi@main/chapters/en/{cid}.mp3',
+                      'ur': f'https://cdn.jsdelivr.net/gh/Faisalmd44/Sirat-un-Nabi@main/chapters/ur/{cid}.mp3'
+                  },
+                  'text': {
+                      'en': en_paras,
+                      'ur': ur_paras,
+                      'roman': roman_paras
+                  }
+              }
+              print(f'[✓] Chapter {cid}: {title}')
 
           async def main():
-              for cid, raw in chapters:
-                  cleaned = clean_urdu(raw)
-                  if not cleaned:
-                      continue
-                  out_path = f'chapters/ur/{cid}.mp3'
-                  comm = edge_tts.Communicate(cleaned, 'ur-IN-SalmanNeural', rate='-5%')
-                  await comm.save(out_path)
-                  print(f'[✓] Generated {out_path}')
+              for idx, (t, b) in enumerate(clean_sections):
+                  cid = idx + 1
+                  if START <= cid <= END:
+                      await process_chapter(cid, t, b)
+
+              ordered = [existing[k] for k in sorted(existing.keys())]
+              with open(book_file, 'w', encoding='utf-8') as f:
+                  json.dump(ordered, f, ensure_ascii=False, indent=2)
 
           asyncio.run(main())
           "
-      - name: Commit & Push Urdu MP3s
+      - name: Commit & Push Full Book & Audio
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add chapters/
-          git commit -m "Add Sealed Nectar Urdu audio chapters" || exit 0
+          git add public/full-book.json chapters/
+          git commit -m "Add Sealed Nectar chapters ${{ github.event.inputs.start_chapter }}-${{ github.event.inputs.end_chapter }}" || exit 0
           git pull --rebase origin main || true
           git push origin main
