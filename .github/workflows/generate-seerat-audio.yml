@@ -1,0 +1,71 @@
+name: Generate Sealed Nectar Audio
+on:
+  workflow_dispatch:
+    inputs:
+      start_chapter:
+        description: 'Start Chapter (1-40)'
+        required: true
+        default: '1'
+      end_chapter:
+        description: 'End Chapter (1-40)'
+        required: true
+        default: '10'
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install edge-tts
+      - name: Generate Original Audiobook Voice MP3s
+        run: |
+          python -c "
+          import asyncio, os, re, json, urllib.request, edge_tts
+
+          START = int('${{ github.event.inputs.start_chapter }}')
+          END = int('${{ github.event.inputs.end_chapter }}')
+          os.makedirs('chapters', exist_ok=True)
+
+          # Fetch The Sealed Nectar structured chapters from open GitHub mirror
+          url = 'https://raw.githubusercontent.com/md-jabed-hosen/The-Sealed-Nectar/main/sealed_nectar.json'
+          try:
+              chapters = json.loads(urllib.request.urlopen(url).read().decode('utf-8'))
+          except Exception:
+              # Fallback: Archive.org full plain text split into clean chapters
+              txt_url = 'https://archive.org/download/TheSealedNectar_201802/The%20Sealed%20Nectar_djvu.txt'
+              raw = urllib.request.urlopen(txt_url).read().decode('utf-8', errors='ignore')
+              parts = re.split(r'\n(?=[A-Z][A-Z\s]{6,45}\n)', raw)
+              chapters = [{'id': i+1, 'title': p.splitlines()[0].strip(), 'content': p} for i, p in enumerate(parts) if len(p) > 800][:45]
+
+          with open('chapters/index.json', 'w', encoding='utf-8') as f:
+              json.dump([{'id': c.get('id', i+1), 'title': c.get('title', f'Chapter {i+1}'), 'text': c.get('content', c.get('text', ''))[:12000]} for i, c in enumerate(chapters)], f, ensure_ascii=False, indent=2)
+
+          async def gen(cid, title, body):
+              p = f'chapters/{cid}.mp3'
+              clean = re.sub(r'\s+', ' ', f'{title}. {body[:8000]}').strip()
+              comm = edge_tts.Communicate(clean, 'en-GB-RyanNeural', rate='-3%')
+              await comm.save(p)
+              print(f'[✓] Chapter {cid}: {title}')
+
+          async def main():
+              for i, c in enumerate(chapters):
+                  cid = c.get('id', i+1)
+                  if START <= cid <= END:
+                      await gen(cid, c.get('title', f'Chapter {cid}'), c.get('content', c.get('text', '')))
+
+          asyncio.run(main())
+          "
+      - name: Commit & Push Audio + Index
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add chapters/
+          git commit -m "Add Sealed Nectar audio chapters ${{ github.event.inputs.start_chapter }}-${{ github.event.inputs.end_chapter }}" || exit 0
+          git pull --rebase origin main || true
+          git push origin main
